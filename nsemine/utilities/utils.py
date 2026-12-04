@@ -124,52 +124,199 @@ def process_aud(df:pd.DataFrame) -> pd.DataFrame:
         return df
 
 
-def remove_pre_and_post_market_prices_from_df(df: pd.DataFrame, unit: str = 'ms', interval: int = 3) -> pd.DataFrame:
+def _historical_datetime_ist(value: datetime) -> datetime:
+    """Return a naive datetime expressed in NSE local time (Asia/Kolkata)."""
+    from zoneinfo import ZoneInfo
+
+    ist = ZoneInfo("Asia/Kolkata")
+    if value.tzinfo is None:
+        return value
+    return value.astimezone(ist).replace(tzinfo=None)
+
+
+def remove_pre_and_post_market_prices_from_df(
+    df: pd.DataFrame, unit: str = 'ms', interval: int = 1
+) -> pd.DataFrame:
+    """Keep intraday chart points within the NSE regular session [09:15, 15:30)."""
+    if not isinstance(df, pd.DataFrame) or df.empty:
+        return df.copy() if isinstance(df, pd.DataFrame) else df
+    if 'datetime' not in df.columns:
+        raise KeyError("Historical data must contain a 'datetime' column")
+
+    result = df.copy()
+    if not pd.api.types.is_datetime64_any_dtype(result['datetime']):
+        result['datetime'] = pd.to_datetime(result['datetime'], unit=unit, errors='coerce')
+    result = result.dropna(subset=['datetime'])
+    clock = result['datetime'].dt.time
+    market_open = pd.Timestamp('09:15:00').time()
+    market_close = pd.Timestamp('15:30:00').time()
+    return result.loc[(clock >= market_open) & (clock < market_close)].copy()
+
+
+def process_historical_chart_response(
+    df: pd.DataFrame,
+    interval: int | str,
+    start_datetime: datetime,
+    end_datetime: datetime,
+) -> pd.DataFrame:
+    """Normalize NSE chart payloads into consistent daily, weekly, monthly, or intraday candles.
+
+    NSE's intraday chart timestamps mark the end of a candle. They are shifted
+    back to the candle's opening minute and filtered to the regular session.
+    Weekly/monthly timestamps are canonicalized to the period start because
+    NSE may return the final candle timestamp at a period's last trading date
+    and may include extra points within a period.
+    """
+    columns = ['time', 'open', 'high', 'low', 'close', 'volume']
+    if not isinstance(df, pd.DataFrame):
+        raise TypeError("df must be a pandas DataFrame")
+    missing = [column for column in columns if column not in df.columns]
+    if missing:
+        raise KeyError(f"Historical response is missing columns: {missing}")
+
+    result = df[columns].copy().rename(columns={'time': 'datetime'})
+    result['datetime'] = pd.to_datetime(result['datetime'], unit='ms', errors='coerce')
+    result = result.dropna(subset=['datetime']).sort_values('datetime', kind='stable').reset_index(drop=True)
+    if result.empty:
+        return result
+
+    interval_code = str(interval).strip().upper()
+    start = _historical_datetime_ist(start_datetime)
+    end = _historical_datetime_ist(end_datetime)
+    if start > end:
+        raise ValueError("start_datetime must be earlier than or equal to end_datetime")
+
+    if interval_code == 'D':
+        start_date, end_date = start.date(), end.date()
+        dates = result['datetime'].dt.date
+        result = result.loc[(dates >= start_date) & (dates <= end_date)].copy()
+        return result.reset_index(drop=True)
+
+    if interval_code in {'W', 'M'}:
+        # NSE weekly/monthly timestamps can be the first or last trading date
+        # of a period. Expose stable chart-period identities to callers.
+        frequency = 'W-SUN' if interval_code == 'W' else 'M'
+        periods = result['datetime'].dt.to_period(frequency)
+        period_start = periods.dt.start_time
+        period_end = periods.dt.end_time
+        start_day = pd.Timestamp(start.date())
+        end_day = pd.Timestamp(end.date())
+        overlaps_request = (period_end >= start_day) & (period_start <= end_day)
+        result = result.loc[overlaps_request].copy()
+        periods = periods.loc[overlaps_request]
+        result['datetime'] = periods.dt.start_time.to_numpy()
+        result = result.drop_duplicates(subset=['datetime'], keep='first')
+        return result.reset_index(drop=True)
+
+    if interval_code.isdigit():
+        minutes = int(interval_code)
+        if minutes <= 0:
+            raise ValueError("Intraday interval must be a positive number of minutes")
+    else:
+        raise ValueError(f"Unsupported historical interval: {interval!r}")
+
+    # The endpoint marks the end of the candle, using the last second of its
+    # interval. Shift it to the candle start (e.g. 09:29:59 -> 09:15 for 15m).
+    result = remove_pre_and_post_market_prices_from_df(result, interval=minutes)
+    offset_seconds = minutes * 60 - 1
+    result['datetime'] = result['datetime'] - pd.to_timedelta(offset_seconds, unit='s')
+
+    # NSE timestamps can land on either :00 or :01 after the shift. Values
+    # beyond :01 belong to the next minute; normalize without per-row apply.
+    adjusted_seconds = result['datetime'].dt.second
+    result['datetime'] = result['datetime'].dt.floor('min') + pd.to_timedelta(
+        (adjusted_seconds > 1).astype('int64'), unit='min'
+    )
+
+    # Enforce session bounds again after converting endpoint close-times to
+    # candle-open-times, and retain only candles overlapping the requested range.
+    open_time = pd.Timestamp('09:15:00').time()
+    close_time = pd.Timestamp('15:30:00').time()
+    clock = result['datetime'].dt.time
+    result = result.loc[(clock >= open_time) & (clock < close_time)].copy()
+    interval_end = result['datetime'] + pd.to_timedelta(minutes, unit='min')
+    result = result.loc[(interval_end > start) & (result['datetime'] <= end)].copy()
+    return result.reset_index(drop=True)
+
+
+def aggregate_intraday_candles(
+    df: pd.DataFrame,
+    interval: int,
+    start_datetime: datetime,
+    end_datetime: datetime,
+) -> pd.DataFrame:
+    """Aggregate aligned 5-minute candles into session-anchored intraday bars.
+
+    Every session is anchored at 09:15 IST. The final candle may be shorter
+    than the requested interval when the interval does not divide the 375-minute
+    NSE session (for example, the final 60-minute bar starts at 15:15). Missing
+    source candles are not filled or interpolated.
+    """
+    columns = ["datetime", "open", "high", "low", "close", "volume"]
+    if not isinstance(df, pd.DataFrame):
+        raise TypeError("df must be a pandas DataFrame")
+    missing = [column for column in columns if column not in df.columns]
+    if missing:
+        raise KeyError(f"Intraday data is missing columns: {missing}")
+    if isinstance(interval, bool):
+        raise ValueError("interval must be a positive multiple of 5 minutes")
     try:
-        if not isinstance(df, pd.DataFrame):
-            return df
-        df['temp_datetime'] = df['datetime']
-        if not pd.api.types.is_datetime64_dtype(df['datetime']):
-            df['temp_datetime'] = pd.to_datetime(df['datetime'], unit=unit)
+        minutes = int(interval)
+    except (TypeError, ValueError):
+        raise ValueError("interval must be a positive multiple of 5 minutes")
+    if minutes < 5 or minutes % 5:
+        raise ValueError("interval must be a positive multiple of 5 minutes")
 
-        df['time'] = df['temp_datetime'].dt.time
-        start_time_obj = pd.to_datetime("09:15:00").time()
-        end_time_obj = pd.to_datetime("15:30:00").time()
-        filtered_df = df[(df['time'] >= start_time_obj) & (df['time'] < end_time_obj)]
-        return filtered_df.drop(columns=['time', 'temp_datetime'], axis=0)
-    except Exception as e:
-        print(f"Error occurred while removing pre and post market prices: {e}")
-        raise e
+    start = _historical_datetime_ist(start_datetime)
+    end = _historical_datetime_ist(end_datetime)
+    if start > end:
+        raise ValueError("start_datetime must be earlier than or equal to end_datetime")
+    if df.empty:
+        return pd.DataFrame(columns=columns)
 
+    column_name = df.columns.name
+    result = df[columns].copy()
+    result["datetime"] = pd.to_datetime(result["datetime"], errors="coerce")
+    result = result.dropna(subset=["datetime"]).sort_values("datetime", kind="stable")
+    result = result.drop_duplicates(subset=["datetime"], keep="last")
 
-def process_historical_chart_response(df: pd.DataFrame, interval: str, start_datetime: datetime, end_datetime: datetime) -> pd.DataFrame:
-    try:
-        df = df[['time', 'open', 'high', 'low', 'close', 'volume']].copy()
-        
-        df.rename(columns={'time': 'datetime'}, inplace=True)
-        
-        if interval in ('D', 'W', 'M'):
-            df['datetime'] = pd.to_datetime(df['datetime'], unit='ms')
-            return df
+    market_open = pd.Timestamp("09:15:00").time()
+    market_close = pd.Timestamp("15:30:00").time()
+    clock = result["datetime"].dt.time
+    result = result.loc[(clock >= market_open) & (clock < market_close)].copy()
+    if result.empty:
+        return pd.DataFrame(columns=columns)
 
-        df = remove_pre_and_post_market_prices_from_df(df=df.copy())
-        try:
-            minutes = int(interval) if str(interval) == '1' else 5
-            time_offset_seconds = (minutes - 1) * 60 + 59
-        except Exception:
-            time_offset_seconds = 0
+    # Calculate each bar's offset from that session's 09:15 opening time.
+    session_open = result["datetime"].dt.normalize() + pd.Timedelta(hours=9, minutes=15)
+    elapsed_minutes = (result["datetime"] - session_open).dt.total_seconds() // 60
+    bucket_minutes = (elapsed_minutes // minutes) * minutes
+    result["_bucket"] = session_open + pd.to_timedelta(bucket_minutes, unit="min")
 
-        df['datetime'] = df['datetime'] - time_offset_seconds * 1000
-        df['datetime'] = pd.to_datetime(df['datetime'], unit='ms')
-        df['datetime'] = df['datetime'].apply(
-            lambda dt: dt.replace(second=0, microsecond=0) + timedelta(minutes=1)
-            if dt.second > 1 else dt.replace(second=0, microsecond=0)
+    result = (
+        result.groupby("_bucket", sort=True)
+        .agg(
+            open=("open", "first"),
+            high=("high", "max"),
+            low=("low", "min"),
+            close=("close", "last"),
+            volume=("volume", "sum"),
         )
-        return df
-    except Exception as e:
-        print('Exception in process_historical_chart_response', e)
-        traceback.print_exc()
-        return None
+        .reset_index()
+        .rename(columns={"_bucket": "datetime"})
+    )
+
+    # Retain bars overlapping the requested range. Cap the effective bar end
+    # at 15:30 so a partial final session candle is handled correctly.
+    bar_end = result["datetime"] + pd.to_timedelta(minutes, unit="min")
+    session_close = result["datetime"].dt.normalize() + pd.Timedelta(hours=15, minutes=30)
+    bar_end = bar_end.where(bar_end < session_close, session_close)
+    result = result.loc[
+        (bar_end > pd.Timestamp(start)) & (result["datetime"] <= pd.Timestamp(end))
+    ]
+    result = result[columns].reset_index(drop=True)
+    result.columns.name = column_name
+    return result
 
 
 

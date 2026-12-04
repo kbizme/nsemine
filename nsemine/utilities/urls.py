@@ -17,8 +17,8 @@ first_boy = 'https://www.nseindia.com/get-quote/equity/RELIANCE/Reliance-Industr
 market_status = 'https://www.nseindia.com/api/marketStatus'
 holiday_list = 'https://www.nseindia.com/api/holiday-master?type=trading'
 
-nse_chart_url = 'https://charting.nseindia.com/v1/charts/symbolHistoricalData'
-search_token_url = 'https://charting.nseindia.com/v1/exchanges/symbolsDynamic'
+nse_chart_url = 'https://charting.nseindia.in/v1/charts/symbolHistoricalData'
+search_token_url = 'https://charting.nseindia.in/v1/exchanges/symbolsDynamic'
 
 nse_all_stocks_live = 'https://www.nseindia.com/api/live-analysis-stocksTraded'
 nse_equity_quote = 'https://www.nseindia.com/api/NextApi/apiClient/GetQuoteApi?functionName=getSymbolData&marketType=N&series={}&symbol={}'

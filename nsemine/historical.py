@@ -3,6 +3,9 @@ from nsemine.utilities import urls, utils
 from datetime import datetime
 import pandas as pd
 import traceback
+import base64
+import urllib.parse
+
 
 
 
@@ -140,7 +143,7 @@ def __fetch_historical_data(symbol: str,
         payload = {
             'chartType': chart_type, 
             'fromDate': start_datetime, 
-            'symbol': symbol, 
+            'symbol': f'{symbol}-EQ' if symbol_type.lower() == 'equity' else symbol, 
             'symbolType': symbol_type,
             'timeInterval': time_interval,
             'toDate': end_datetime,
@@ -177,6 +180,15 @@ def __fetch_historical_data(symbol: str,
 
 
 
+def __encode_token(token: str) -> str:
+    try:
+        raw_text = f"{token}-{datetime.now().strftime('%d%m%Y')}"
+        b64_bytes = base64.b64encode(raw_text.encode('utf-8'))
+        return urllib.parse.quote(b64_bytes.decode('utf-8'))
+    except Exception as e:
+        return token
+
+
 def __get_script_token(symbol: str, 
                        segment: str | None = None, 
                        scrip_type: str | None = None) -> tuple | pd.DataFrame |  None:
@@ -206,6 +218,8 @@ def __get_script_token(symbol: str,
         symbol = x.iloc[0]['symbol']   
         token = x.iloc[0]['scripcode']
         type = x.iloc[0]['type']
+        if token:
+            token = __encode_token(token=token)
         return symbol, token, type
     
     except Exception as e:

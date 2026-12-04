@@ -5,6 +5,7 @@ import pandas as pd
 import traceback
 from io import StringIO
 from datetime import datetime
+from nsemine.utilities.cache import cache
 
 
 
@@ -30,6 +31,7 @@ class NSEStock:
             print(f"The Symbol: {self.symbol} is not properly initialized.")
 
 
+    @cache
     def get_quotes(self, raw: bool = False) -> Union[dict, None]:
         """
         Fetches the live quote of the stock symbol.

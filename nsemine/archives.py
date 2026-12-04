@@ -4,10 +4,12 @@ from io import StringIO
 from datetime import date
 import pandas as pd
 import traceback
+from nsemine.utilities.cache import cache
 
 
 
 
+@cache
 def get_daily_bhavcopy_and_deliverables_data(series: str = None, trade_date: date = None, raw: bool = False) -> pd.DataFrame | None:
     """
     Fetches the daily Capital Market (CM) Bhavcopy data from the NSE, including price, volume, and delivery statistics.

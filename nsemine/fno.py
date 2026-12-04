@@ -4,12 +4,14 @@ from nsemine.bin import scraper
 from nsemine import live
 from nsemine.utilities import urls, utils
 from datetime import datetime, date
+from nsemine.utilities.cache import cache
 
 
 
 
 
 
+@cache
 def get_option_chain(
         symbol: str,
         expiry_date: date,
@@ -66,6 +68,7 @@ def get_option_chain(
     
 
 
+@cache
 def get_oi_spurts(raw: bool = False, sentiment_analysis: bool = True) -> pd.DataFrame | dict | None:
     """Fetches Open Interest (OI) spurts data from the NSE and performs sentiment analysis.
 
@@ -147,6 +150,7 @@ def get_oi_spurts(raw: bool = False, sentiment_analysis: bool = True) -> pd.Data
 
 
 
+@cache
 def get_stock_option_details(symbol: str, 
                              only_expiry: bool = False, 
                              only_strikes: bool = False, 

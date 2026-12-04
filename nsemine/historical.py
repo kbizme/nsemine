@@ -5,10 +5,12 @@ import pandas as pd
 import traceback
 import base64
 import urllib.parse
+from nsemine.utilities.cache import cache
 
 
 
 
+@cache
 def get_stock_historical_data(stock_symbol: str, 
                             start_datetime: datetime, 
                             end_datetime: datetime = datetime.now(), 
@@ -61,6 +63,7 @@ def get_stock_historical_data(stock_symbol: str,
 
 
 
+@cache
 def get_index_historical_data(index: str, 
                         start_datetime: datetime, 
                         end_datetime: datetime = datetime.now(), 

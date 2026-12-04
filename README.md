@@ -20,7 +20,7 @@
 
 **🌐 Comprehensive Data Coverage:** Access a wide range of market data, including live quotes, tick-by-tick intraday data, option chains, market depth, advance/decline dynamics, bhavcopy, exchange status updates, and historical data across Equities, indices, and F&O.
 
-**💾 Intelligent Caching [WIP]:** Minimizes network requests with an internal caching mechanism to optimize local bandwidth and request frequency.
+**💾 Configurable Caching:** Reuses recent results from supported data-fetching functions to reduce repeated network requests, with configurable expiry and memory limits.
 
 **🔄 Data Flexibility:** Choose between raw, unfiltered API responses for maximum customization or structured DataFrames for immediate analysis.
 
@@ -71,6 +71,27 @@ hist_df = historical.get_stock_historical_data(
     interval="D"
 )
 ```
+
+---
+
+## 💾 Caching
+
+Supported data-fetching functions cache results in process memory. Repeating the same function call with the same arguments returns a cached copy until it expires; different arguments create separate entries.
+
+```python
+from nsemine import configure_cache, cache_info, clear_cache
+
+# Configure once when your application starts
+configure_cache(market_timeout=10, max_entries=50) # default timeout is 30s and max entries are 100
+
+# Inspect cache usage or clear all cached results
+print(cache_info())
+clear_cache()
+```
+
+Defaults are **30 seconds during 09:15–16:00 IST on weekdays**, and **until the next weekday at 09:15 IST** outside those hours. Weekends are skipped, but NSE holidays are not considered. `market_timeout` changes the market-hours duration; `max_entries` sets the global LRU entry limit across cached functions (default: 100). Changing `market_timeout` clears existing entries so the new setting applies immediately.
+
+The cache is held in the current Python process's RAM. It is not shared between separate processes or workers and is cleared when the process exits. `cache_info()` reports hits, misses, current size, and the configured maximum; `clear_cache()` clears all entries.
 
 ---
 

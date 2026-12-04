@@ -4,10 +4,12 @@ from datetime import datetime
 import pandas as pd
 import asyncio
 import traceback
+from nsemine.utilities.cache import cache
 
 
 
 
+@cache
 def get_stock_live_quotes(stock_symbol: str, series: str | None = None, raw: bool = False) -> dict | None:
     """
     Fetches the live quote of the given stock symbol.
@@ -34,6 +36,7 @@ def get_stock_live_quotes(stock_symbol: str, series: str | None = None, raw: boo
 
 
 
+@cache
 def get_multiple_stock_live_quotes(
     symbols: list | set | tuple, 
     series: str = 'EQ', 
@@ -69,6 +72,7 @@ def get_multiple_stock_live_quotes(
 
 
 
+@cache
 def get_index_live_price(index: str = 'NIFTY 50', raw: bool = False):
     """
     Retrieves live price data for a specified stock market index from the NSE (National Stock Exchange of India).
@@ -130,6 +134,7 @@ def get_index_live_price(index: str = 'NIFTY 50', raw: bool = False):
 
 
 
+@cache
 def get_all_indices_live_snapshot(raw: bool = False) -> dict | pd.DataFrame | None:
     """This Functions Returns the Live Snapshot of all the available NSE Indices.
 
@@ -172,6 +177,7 @@ def get_all_indices_live_snapshot(raw: bool = False) -> dict | pd.DataFrame | No
 
 
 
+@cache
 def get_all_securities_live_snapshot(series: str |list = None, raw: bool = False) -> pd.DataFrame | dict | None:
     """Fetches the live snapshot all the available securities in the NSE Exchange.
     This snapshot includes the last price (close), previous_close price, change, change percentage, volume etc.
@@ -225,6 +231,7 @@ def get_all_securities_live_snapshot(series: str |list = None, raw: bool = False
 
 
 
+@cache
 def get_index_constituents_live_snapshot(
         index: str = "NIFTY 50",
         raw: bool = False,
@@ -326,6 +333,7 @@ def get_index_constituents_live_snapshot(
 
 
 
+@cache
 def get_fno_indices_live_snapshot(df: bool = False) -> pd.DataFrame | dict | None:
     """
     Returns the live market snapshot of NSE F&O indices.
@@ -476,6 +484,7 @@ def get_fno_indices_live_snapshot(df: bool = False) -> pd.DataFrame | dict | Non
     
 
 
+@cache
 def get_stock_intraday_tick_by_tick_data(stock_symbol: str, candle_interval: int = None, raw: bool = False) -> pd.DataFrame:
     """
     Retrieves intraday tick-by-tick data for a given stock symbol and optionally converts it to OHLC candles.

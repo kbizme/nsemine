@@ -7,9 +7,11 @@ import numpy as np
 import traceback
 from io import StringIO
 from datetime import datetime
+from nsemine.utilities.cache import cache
 
 
 
+@cache
 def get_market_status(market_name: str = None) -> Union[list[dict], bool, None]:
     """
     Returns the current market status of the NSE Exchange.
@@ -46,6 +48,7 @@ def get_market_status(market_name: str = None) -> Union[list[dict], bool, None]:
 
 
 
+@cache
 def get_market_stats():
     """
     This function fetches the market stattistics data from the NSE Exchange.
@@ -69,6 +72,7 @@ def get_market_stats():
     
 
 
+@cache
 def get_holiday_lists() -> Union[pd.DataFrame, None]:
     """
     This function fetches the holidays at the NSE Exchange.
@@ -96,6 +100,7 @@ def get_holiday_lists() -> Union[pd.DataFrame, None]:
 
 
 
+@cache
 def get_all_indices_list() -> Union[pd.DataFrame, None]:
     """
     This functions fetches all the available indices at the NSE Exchange.
@@ -119,6 +124,7 @@ def get_all_indices_list() -> Union[pd.DataFrame, None]:
 
 
 
+@cache
 def get_all_equities_list(raw: bool = False) -> Union[pd.DataFrame, None]:
     """
     This functions fetches all the available equity list at the NSE Exchange.
@@ -147,6 +153,7 @@ def get_all_equities_list(raw: bool = False) -> Union[pd.DataFrame, None]:
         
 
 
+@cache
 def get_all_sme_stocks_list(raw: bool = False) -> Union[pd.DataFrame, None]:
     """
     This functions fetches all the available securities in SME Segment of NSE Exchange.
@@ -176,6 +183,7 @@ def get_all_sme_stocks_list(raw: bool = False) -> Union[pd.DataFrame, None]:
 
 
 
+@cache
 def get_fno_stocks_lists(raw: bool = False) -> Union[pd.DataFrame, None]:
     """
     This functions fetches all the fno equity list at the NSE Exchange.
@@ -202,6 +210,7 @@ def get_fno_stocks_lists(raw: bool = False) -> Union[pd.DataFrame, None]:
         
 
 
+@cache
 def get_pre_open_data(key: str = 'NIFTY', raw: bool = False) -> Union[pd.DataFrame, dict, None]:
     """
     Retrieves pre-open market data from the NSE India Website.
@@ -260,6 +269,7 @@ def get_pre_open_data(key: str = 'NIFTY', raw: bool = False) -> Union[pd.DataFra
 
 
 
+@cache
 def get_securities_at_52_weeks_high(raw: bool = False, need_timestamp: bool = False) -> Union[pd.DataFrame, tuple[pd.DataFrame, datetime], dict, None]:
     """
     Retrieves live data for securities hitting a 52-week High from NSE India.
@@ -302,6 +312,7 @@ def get_securities_at_52_weeks_high(raw: bool = False, need_timestamp: bool = Fa
 
 
 
+@cache
 def get_securities_at_52_weeks_low(raw: bool = False, need_timestamp: bool = False) -> Union[pd.DataFrame, tuple[pd.DataFrame, datetime], dict, None]:
     """
     Retrieves live data for securities hitting a 52-week Low from NSE India.
@@ -343,6 +354,7 @@ def get_securities_at_52_weeks_low(raw: bool = False, need_timestamp: bool = Fal
         return None
 
  
+@cache
 def get_securities_above_previous_close(raw: bool = False, need_timestamp: bool = False) -> Union[pd.DataFrame, tuple[pd.DataFrame, datetime], dict, None]:
     """This functions returns the list of securities that currently trading at higher prices than yesterday.
     
@@ -378,6 +390,7 @@ def get_securities_above_previous_close(raw: bool = False, need_timestamp: bool 
 
 
   
+@cache
 def get_securities_below_previous_close(raw: bool = False, need_timestamp: bool = False) -> Union[pd.DataFrame, tuple[pd.DataFrame, datetime], dict, None]:
     """This functions returns the list of securities that currently trading at lower prices than yesterday.
     
@@ -414,6 +427,7 @@ def get_securities_below_previous_close(raw: bool = False, need_timestamp: bool 
 
  
     
+@cache
 def get_securities_same_as_previous_close(raw: bool = False, need_timestamp: bool = False) -> Union[pd.DataFrame, tuple[pd.DataFrame, datetime], dict, None]:
     """This functions returns the list of securities that currently trading at the same prices as yesterday.
     
@@ -449,6 +463,7 @@ def get_securities_same_as_previous_close(raw: bool = False, need_timestamp: boo
 
  
     
+@cache
 def get_most_liquid_stocks(raw: bool = False):
     """This function fetches the top 20 stocks with the most volume at NSE Exchange.
     
@@ -488,6 +503,7 @@ def get_most_liquid_stocks(raw: bool = False):
 
 
 
+@cache
 def get_most_value_traded_stocks(raw: bool = False):
     """This function fetches the top 20 stocks with the most traded value at NSE Exchange.
     
@@ -527,6 +543,7 @@ def get_most_value_traded_stocks(raw: bool = False):
 
 
 
+@cache
 def get_todays_gainers(key: str = 'ALL', raw: bool = False):
     """ This function returns the gainers stocks of today's trading session.
     
@@ -569,6 +586,7 @@ def get_todays_gainers(key: str = 'ALL', raw: bool = False):
 
 
 
+@cache
 def get_todays_losers(key: str = 'ALL', raw: bool = False):
     """ This function returns the losers stocks of today's trading session.
     
